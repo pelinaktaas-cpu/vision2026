@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kasto Studio Vision Architect</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=La+Belle+Aurore&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <!-- HTML2Canvas -->
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <!-- Interact.js -->
+    <script src="https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js"></script>
+    
+    <style>
+        :root {
+            /* Default Theme: Atelier (Light/Paper) */
+            --bg-body: #F5F5F4;
+            --bg-sidebar: #FFFFFF;
+            --bg-canvas: #FDFCFB;
+            --grid-line: #E5E5E5;
+            --text-main: #292524;
+            --text-muted: #A8A29E;
+            --border-color: #E7E5E4;
+            --accent: #BFA15F;
+            --photo-bg: #F2F2F0;
+            --photo-border: #E5E5E5;
+        }
+        
+        /* THEME: NOIR (Dark Luxury) */
+        [data-theme="noir"] {
+            --bg-body: #0C0A09;
+            --bg-sidebar: #1C1917;
+            --bg-canvas: #121212;
+            --grid-line: #292524;
+            --text-main: #E7E5E4;
+            --text-muted: #57534E;
+            --border-color: #292524;
+            --photo-bg: #1C1917;
+            --photo-border: #44403C;
+        }
+
+        /* THEME: SILK (Soft/Dreamy) */
+        [data-theme="silk"] {
+            --bg-body: #FDF2F8;
+            --bg-sidebar: #FFF1F2;
+            --bg-canvas: #FFF5F5;
+            --grid-line: #FBCFE8;
+            --text-main: #881337;
+            --text-muted: #FDA4AF;
+            --border-color: #FECDD3;
+            --photo-bg: #FFF0F5;
+            --photo-border: #FBCFE8;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            overflow: hidden; 
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+
+        .serif { font-family: 'Playfair Display', serif; }
+        .lux-serif { font-family: 'Cormorant Garamond', serif; }
+        .signature-font { font-family: 'La Belle Aurore', cursive; }
+        .arch-font { font-family: 'Cinzel', serif; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* --- Layout --- */
+        #main-layout { display: flex; height: 100vh; width: 100vw; }
+
+        #sidebar {
+            width: 320px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            z-index: 50;
+            padding: 32px 24px;
+            overflow-y: auto;
+            box-shadow: 4px 0 24px rgba(0,0,0,0.02);
+            transition: background-color 0.5s ease, border-color 0.5s ease;
+        }
+
+        #canvas-wrapper {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 40px;
+            overflow-y: auto;
+            background-color: var(--bg-body);
+            /* Grid Pattern */
+            background-image: 
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 40px 40px;
+            transition: background-color 0.5s ease;
+        }
+
+        #vision-board {
+            width: 100%;
+            max-width: 900px; /* Default A4-ish width */
+            min-height: 1200px;
+            background-color: var(--bg-canvas);
+            box-shadow: 0 20px 60px -10px rgba(0,0,0,0.15);
+            position: relative;
+            padding: 80px;
+            transition: all 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+            transform-origin: top center;
+        }
+
+        /* Responsive Size Modes */
+        #vision-board.mode-mobile { max-width: 450px; min-height: 900px; padding: 40px; }
+        #vision-board.mode-landscape { max-width: 1200px; min-height: 800px; }
+
+        /* --- Dynamic Grid System --- */
+        #dynamic-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-auto-rows: 220px;
+            gap: 20px;
+            position: relative;
+            z-index: 10;
+            margin-bottom: 40px;
+        }
+        
+        /* Layout Adjustments for Mobile Mode */
+        #vision-board.mode-mobile #dynamic-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; grid-auto-rows: 180px; }
+        #vision-board.mode-mobile .span-full { grid-column: span 2; }
+        #vision-board.mode-mobile .span-wide { grid-column: span 2; }
+
+        /* Photo Zone */
+        .photo-zone {
+            background-color: var(--photo-bg);
+            background-size: cover;
+            background-position: center;
+            transition: all 0.3s;
+            position: relative;
+            border: 1px solid var(--photo-border);
+            cursor: pointer;
+        }
+        .photo-zone:hover { border-color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--text-muted); }
+        .photo-zone.filled { border: none; }
+        
+        .photo-zone-placeholder {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--text-muted);
+            pointer-events: none;
+            text-transform: uppercase;
+            font-size: 10px;
+            letter-spacing: 0.2em;
+        }
+        .photo-zone.filled .photo-zone-placeholder { display: none; }
+
+        /* Controls */
+        .zone-controls {
+            position: absolute;
+            top: 8px; right: 8px;
+            display: flex;
+            gap: 4px;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: auto;
+            background: rgba(255,255,255,0.8);
+            backdrop-filter: blur(2px);
+            padding: 2px;
+            border-radius: 2px;
+            z-index: 20;
+        }
+        .photo-zone:hover .zone-controls { opacity: 1; }
+
+        .ctrl-btn {
+            width: 24px; height: 24px;
+            color: #57534E;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .ctrl-btn:hover { color: black; }
+
+        /* Sizing Classes */
+        .span-wide { grid-column: span 2; }
+        .span-tall { grid-row: span 2; }
+        .span-full { grid-column: span 3; height: 350px; }
+
+        /* --- Draggable Assets --- */
+        .draggable-item {
+            position: absolute;
+            touch-action: none;
+            user-select: none;
+            cursor: grab;
+            z-index: 30;
+            transition: transform 0.1s;
+        }
+        .draggable-item:active { cursor: grabbing; transform: scale(1.02); }
+
+        .asset-label {
+            background: var(--text-main);
+            color: var(--bg-canvas);
+            padding: 6px 14px;
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            font-weight: 600;
+        }
+
+        .asset-tape {
+            width: 100px; height: 24px;
+            background: rgba(220, 220, 220, 0.4);
+            border-left: 1px dashed rgba(0,0,0,0.1);
+            border-right: 1px dashed rgba(0,0,0,0.1);
+            backdrop-filter: blur(2px);
+            transform: rotate(-3deg);
+        }
+        
+        .asset-gold {
+            width: 60px; height: 60px;
+            background: radial-gradient(circle, #D4AF37 0%, transparent 70%);
+            opacity: 0.6;
+            mix-blend-mode: multiply;
+            pointer-events: none;
+        }
+
+        .asset-card {
+            width: 200px;
+            background: var(--bg-canvas);
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 30px -5px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        /* --- UI Components --- */
+        .sidebar-header {
+            font-size: 9px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+            margin-top: 32px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+        .sidebar-header:first-of-type { margin-top: 0; }
+
+        .action-btn {
+            width: 100%;
+            padding: 14px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border-radius: 0;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 12px;
+            margin-bottom: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+        .action-btn:hover { border-color: var(--text-muted); background: var(--border-color); }
+        
+        .btn-icon { width: 16px; text-align: center; }
+
+        /* Visual Theme Buttons */
+        .theme-btn {
+            width: 100%;
+            height: 50px;
+            margin-bottom: 8px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .theme-btn:hover { transform: scale(1.01); }
+        
+        .theme-atelier { background: #FDFCFB; color: #292524; }
+        .theme-noir { background: #0C0A09; color: #E7E5E4; }
+        .theme-silk { background: linear-gradient(135deg, #FFF1F2 0%, #FFF5F5 100%); color: #881337; }
+
+        /* Size Toggles */
+        .size-toggle-group { display: flex; gap: 4px; margin-bottom: 24px; }
+        .size-btn {
+            flex: 1;
+            padding: 8px;
+            font-size: 9px;
+            text-transform: uppercase;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            text-align: center;
+            cursor: pointer;
+        }
+        .size-btn.active { background: var(--text-main); color: var(--bg-canvas); border-color: var(--text-main); }
+
+        /* --- RITUAL MODE --- */
+        #ritual-overlay {
+            position: fixed;
+            inset: 0;
+            background: #0C0A09;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        body.ritual-active #ritual-overlay { opacity: 1; pointer-events: auto; }
+        
+        body.ritual-active #sidebar { transform: translateX(-100%); transition: transform 0.5s; }
+        body.ritual-active #main-layout { background: #0C0A09; }
+        
+        body.ritual-active #canvas-wrapper { 
+            background: transparent; 
+            background-image: none;
+            overflow: hidden;
+        }
+        body.ritual-active #vision-board {
+            transform: scale(0.9);
+            box-shadow: 0 0 100px rgba(255,255,255,0.05);
+            border: 1px solid #292524;
+            filter: brightness(0.9);
+        }
+
+        .ritual-controls {
+            position: absolute;
+            bottom: 40px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 1s ease;
+        }
+        body.ritual-active .ritual-controls { opacity: 1; transform: translateY(0); }
+
+        .breathing-text {
+            position: absolute;
+            top: 40px;
+            color: #78716C;
+            font-size: 10px;
+            letter-spacing: 0.5em;
+            text-transform: uppercase;
+            animation: breathe 8s infinite ease-in-out;
+        }
+        @keyframes breathe {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        /* --- MODALS --- */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(2px);
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        
+        .modal-card {
+            background: white;
+            padding: 32px;
+            width: 320px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+
+        /* --- Mobile Layout Adjustments --- */
+        @media (max-width: 768px) {
+            body {
+                overflow: auto;
+            }
+            #main-layout {
+                flex-direction: column;
+                height: auto;
+            }
+            #sidebar {
+                width: 100%;
+                height: auto;
+                border-right: none;
+                border-bottom: 1px solid var(--border-color);
+                padding: 20px 16px;
+            }
+            #canvas-wrapper {
+                padding: 16px;
+            }
+            #vision-board {
+                padding: 32px;
+                max-width: 100%;
+                min-height: auto;
+            }
+            #vision-board.mode-mobile {
+                padding: 24px;
+            }
+        }
+    </style>
+</head>
+<body data-theme="atelier">
+
+    <!-- Ritual Overlay -->
+    <div id="ritual-overlay">
+        <div class="breathing-text">Visualize Your Reality</div>
+        <div class="ritual-controls">
+            <button onclick="toggleRitualMode()" class="text-white border border-white/20 px-6 py-2 text-[10px] uppercase tracking-widest hover:bg-white/10 transition">Return to Studio</button>
+        </div>
+    </div>
+
+    <!-- Download Options Modal -->
+    <div id="download-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h3 class="text-lg lux-serif italic text-stone-900 mb-2">Export Vision</h3>
+            <p class="text-[10px] uppercase tracking-widest text-stone-400 mb-6">Choose your format</p>
+            
+            <div class="flex flex-col gap-3">
+                <button onclick="confirmDownload('mobile')" class="w-full py-3 border border-stone-200 text-stone-600 text-[10px] font-bold uppercase tracking-widest hover:bg-stone-50 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-mobile-screen"></i> Phone Wallpaper
+                </button>
+                <button onclick="confirmDownload('tablet')" class="w-full py-3 border border-stone-200 text-stone-600 text-[10px] font-bold uppercase tracking-widest hover:bg-stone-50 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-tablet-screen-button"></i> Tablet / Desktop
+                </button>
+                <button onclick="confirmDownload('print')" class="w-full py-3 border border-stone-800 bg-stone-900 text-white text-[10px] font-bold uppercase tracking-widest hover:bg-black transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-print"></i> A4 Print
+                </button>
+            </div>
+            <button onclick="closeModal('download-modal')" class="mt-4 text-[9px] text-stone-400 underline hover:text-stone-600">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Reset Confirmation Modal -->
+    <div id="reset-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h3 class="text-lg lux-serif italic text-stone-900 mb-2">Reset Studio?</h3>
+            <p class="text-[10px] uppercase tracking-widest text-stone-400 mb-6">This will remove all photos and items.</p>
+            
+            <div class="flex gap-3">
+                <button onclick="closeModal('reset-modal')" class="flex-1 py-3 border border-stone-200 text-stone-600 text-[10px] font-bold uppercase tracking-widest hover:bg-stone-50">Cancel</button>
+                <button onclick="executeReset()" class="flex-1 py-3 bg-red-50 text-red-500 border border-red-100 text-[10px] font-bold uppercase tracking-widest hover:bg-red-100">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Processing Overlay -->
+    <div id="download-overlay" class="hidden fixed inset-0 flex items-center justify-center flex-col bg-white/95 backdrop-blur-sm">
+        <div class="animate-spin w-8 h-8 border-2 border-stone-200 border-t-stone-800 rounded-full mb-3"></div>
+        <p class="text-[10px] tracking-[0.2em] uppercase text-stone-500">Creating High-Res Export...</p>
+    </div>
+
+    <div id="main-layout">
+        
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="no-scrollbar">
+            <div class="mb-10 text-center border-b border-stone-100 pb-8" style="border-color: var(--border-color);">
+                <h1 class="text-[10px] tracking-[0.35em] font-semibold uppercase" style="color: var(--text-main);">KASTO STUDIO</h1>
+                <span class="text-[8px] uppercase tracking-[0.3em] block mt-2" style="color: var(--text-muted);">Vision Architect</span>
+            </div>
+
+            <!-- LANGUAGE SWITCH -->
+            <p class="sidebar-header">Language</p>
+            <div class="flex gap-2 mb-6">
+                <button onclick="setLanguage('en')" class="size-btn active" id="lang-en">EN</button>
+                <button onclick="setLanguage('tr')" class="size-btn" id="lang-tr">TR</button>
+            </div>
+
+            <!-- 1. VIEW MODE -->
+            <p class="sidebar-header">Canvas Size (Preview)</p>
+            <div class="size-toggle-group">
+                <button onclick="setBoardMode('mobile', this)" class="size-btn">Mobile</button>
+                <button onclick="setBoardMode('default', this)" class="size-btn active">Print (A4)</button>
+            </div>
+
+            <!-- 2. ATMOSPHERE -->
+            <p class="sidebar-header">Atmosphere</p>
+            <div class="flex flex-col mb-4">
+                <button onclick="setTheme('atelier')" class="theme-btn theme-atelier">Atelier</button>
+                <button onclick="setTheme('noir')" class="theme-btn theme-noir">Noir</button>
+                <button onclick="setTheme('silk')" class="theme-btn theme-silk">Silk</button>
+            </div>
+
+            <!-- 3. STRUCTURE -->
+            <p class="sidebar-header">Structure</p>
+            <button onclick="addPhotoBlock()" class="action-btn">
+                <span class="btn-icon"><i class="fa-thin fa-square-plus"></i></span> Add Photo Frame
+            </button>
+            <p class="text-[8px] text-stone-400 mb-6 italic pl-4 opacity-70">Tip: Hover frames to resize or delete.</p>
+            
+            <button onclick="requestReset()" class="action-btn text-red-400 hover:text-red-500 hover:border-red-200">
+                <span class="btn-icon"><i class="fa-thin fa-trash"></i></span> Reset Studio
+            </button>
+
+            <!-- 4. ASSETS -->
+            <p class="sidebar-header">Assets</p>
+            <button onclick="addMotivationCard()" class="action-btn">
+                <span class="btn-icon"><i class="fa-thin fa-cards"></i></span> Wisdom Card
+            </button>
+            <button onclick="addLabel()" class="action-btn">
+                <span class="btn-icon"><i class="fa-thin fa-tag"></i></span> Custom Label
+            </button>
+            <button onclick="addTape()" class="action-btn">
+                <span class="btn-icon"><i class="fa-thin fa-scroll"></i></span> Washi Tape
+            </button>
+            <button onclick="addGold()" class="action-btn">
+                <span class="btn-icon"><i class="fa-thin fa-sparkles"></i></span> Gold Accent
+            </button>
+            <button onclick="addManifesto()" class="action-btn">
+                <span class="btn-icon"><i class="fa-thin fa-align-left"></i></span> Text Block
+            </button>
+
+            <!-- 5. EXPERIENCE -->
+            <p class="sidebar-header">Experience</p>
+            <button onclick="toggleRitualMode()" class="action-btn" style="background: var(--text-main); color: var(--bg-canvas); border-color: var(--text-main);">
+                <span class="btn-icon"><i class="fa-thin fa-eye"></i></span> Enter Ritual Mode
+            </button>
+
+            <div class="mt-auto pt-6 border-t" style="border-color: var(--border-color);">
+                <button onclick="openModal('download-modal')" class="w-full py-3 text-[10px] font-bold uppercase tracking-[0.2em] transition" style="color: var(--text-main); border: 1px solid var(--text-main);">
+                    Download / Print
+                </button>
+            </div>
+        </aside>
+
+        <!-- CANVAS -->
+        <main id="canvas-wrapper">
+            <div id="vision-board">
+                
+                <!-- Header -->
+                <div class="flex justify-between items-start mb-12">
+                    <div class="group w-full text-center">
+                        <div class="outline-none editable text-[9px] font-bold uppercase tracking-[0.3em] mb-3 flex items-center justify-center gap-2" contenteditable="true" style="color: var(--text-muted);">
+                            <div class="h-px w-6 bg-current opacity-30"></div>
+                             2026 MANIFESTATION
+                            <div class="h-px w-6 bg-current opacity-30"></div>
+                        </div>
+                        <h2 class="outline-none editable lux-serif text-5xl italic leading-none" contenteditable="true" style="color: var(--text-main);">My Vision Board</h2>
+                    </div>
+                </div>
+
+                <!-- DYNAMIC GRID -->
+                <div id="dynamic-grid">
+                    <!-- Default: 3 Blocks -->
+                    <div class="photo-zone rounded-sm" onclick="triggerUpload(this)">
+                        <div class="photo-zone-placeholder">ADD PHOTO</div>
+                        <input type="file" hidden accept="image/*" onchange="handleImage(this)">
+                        <div class="zone-controls" onclick="event.stopPropagation()">
+                             <div class="ctrl-btn" onclick="resizeBlock(this.parentElement.parentElement, 'wide')" title="Wide"><i class="fa-solid fa-arrows-left-right"></i></div>
+                             <div class="ctrl-btn" onclick="resizeBlock(this.parentElement.parentElement, 'tall')" title="Tall"><i class="fa-solid fa-arrows-up-down"></i></div>
+                             <div class="ctrl-btn text-red-400" onclick="removeBlock(this.parentElement.parentElement)" title="Remove"><i class="fa-solid fa-xmark"></i></div>
+                        </div>
+                    </div>
+                    <div class="photo-zone rounded-sm" onclick="triggerUpload(this)">
+                        <div class="photo-zone-placeholder">ADD PHOTO</div>
+                        <input type="file" hidden accept="image/*" onchange="handleImage(this)">
+                         <div class="zone-controls" onclick="event.stopPropagation()">
+                             <div class="ctrl-btn" onclick="resizeBlock(this.parentElement.parentElement, 'wide')"><i class="fa-solid fa-arrows-left-right"></i></div>
+                             <div class="ctrl-btn" onclick="resizeBlock(this.parentElement.parentElement, 'tall')"><i class="fa-solid fa-arrows-up-down"></i></div>
+                             <div class="ctrl-btn text-red-400" onclick="removeBlock(this.parentElement.parentElement)"><i class="fa-solid fa-xmark"></i></div>
+                        </div>
+                    </div>
+                    <div class="photo-zone rounded-sm" onclick="triggerUpload(this)">
+                        <div class="photo-zone-placeholder">ADD PHOTO</div>
+                        <input type="file" hidden accept="image/*" onchange="handleImage(this)">
+                         <div class="zone-controls" onclick="event.stopPropagation()">
+                             <div class="ctrl-btn" onclick="resizeBlock(this.parentElement.parentElement, 'wide')"><i class="fa-solid fa-arrows-left-right"></i></div>
+                             <div class="ctrl-btn" onclick="resizeBlock(this.parentElement.parentElement, 'tall')"><i class="fa-solid fa-arrows-up-down"></i></div>
+                             <div class="ctrl-btn text-red-400" onclick="removeBlock(this.parentElement.parentElement)"><i class="fa-solid fa-xmark"></i></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="mt-20 border-t pt-8 flex justify-between items-end" style="border-color: var(--border-color);">
+                    <div>
+                        <p class="text-[8px] uppercase tracking-widest mb-2" style="color: var(--text-muted);">Created By</p>
+                        <div class="outline-none editable signature-font text-2xl" contenteditable="true" style="color: var(--text-main);">Your Name</div>
+                    </div>
+                    <div class="text-right" style="color: var(--text-muted);">
+                         <p class="text-[8px] uppercase tracking-widest">Kasto Studio</p>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- SCRIPT -->
+    <script>
+        // --- LANGUAGE SYSTEM ---
+        const translations = {
+            en: {
+                canvasSize: "Canvas Size (Preview)",
+                atmosphere: "Atmosphere",
+                structure: "Structure",
+                assets: "Assets",
+                experience: "Experience",
+                reset: "Reset Studio",
+                addPhoto: "Add Photo Frame",
+                wisdom: "Wisdom Card",
+                label: "Custom Label",
+                tape: "Washi Tape",
+                gold: "Gold Accent",
+                textblock: "Text Block",
+                ritual: "Enter Ritual Mode",
+                download: "Download / Print",
+                placeholder: "ADD PHOTO",
+                header: "MANIFESTATION",
+                title: "My Vision Board",
+                created: "Created By"
+            },
+            tr: {
+                canvasSize: "Kanvas Boyutu (Önizleme)",
+                atmosphere: "Atmosfer",
+                structure: "Yapı",
+                assets: "Ögeler",
+                experience: "Deneyim",
+                reset: "Stüdyoyu Sıfırla",
+                addPhoto: "Fotoğraf Çerçevesi Ekle",
+                wisdom: "Bilgelik Kartı",
+                label: "Etiket",
+                tape: "Washi Bant",
+                gold: "Altın Efekt",
+                textblock: "Metin Bloğu",
+                ritual: "Ritüel Moduna Gir",
+                download: "İndir / Yazdır",
+                placeholder: "FOTO EKLE",
+                header: "NİYET",
+                title: "Vizyon Panom",
+                created: "Oluşturan"
+            }
+        };
+
+        let currentLang = 'en';
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            document.getElementById('lang-en').classList.toggle('active', lang === 'en');
+            document.getElementById('lang-tr').classList.toggle('active', lang === 'tr');
+            applyTranslations();
+        }
+
+        function applyTranslations() {
+            const t = translations[currentLang];
+
+            const headers = document.querySelectorAll('.sidebar-header');
+            if (headers.length >= 5) {
+                headers[1].innerText = t.canvasSize;   // DİKKAT: index 0 Language, 1 Canvas
+                headers[2].innerText = t.atmosphere;
+                headers[3].innerText = t.structure;
+                headers[4].innerText = t.assets;
+                headers[5].innerText = t.experience;
+            }
+
+            const btnAddPhoto = document.querySelector("button[onclick='addPhotoBlock()']");
+            if (btnAddPhoto) {
+                btnAddPhoto.innerHTML = "<span class='btn-icon'><i class='fa-thin fa-square-plus'></i></span> " + t.addPhoto;
+            }
+
+            const btnWisdom = document.querySelector("button[onclick='addMotivationCard()']");
+            if (btnWisdom) {
+                btnWisdom.innerHTML = "<span class='btn-icon'><i class='fa-thin fa-cards'></i></span> " + t.wisdom;
+            }
+
+            const btnLabel = document.querySelector("button[onclick='addLabel()']");
+            if (btnLabel) {
+                btnLabel.innerHTML = "<span class='btn-icon'><i class='fa-thin fa-tag'></i></span> " + t.label;
+            }
+
+            const btnTape = document.querySelector("button[onclick='addTape()']");
+            if (btnTape) {
+                btnTape.innerHTML = "<span class='btn-icon'><i class='fa-thin fa-scroll'></i></span> " + t.tape;
+            }
+
+            const btnGold = document.querySelector("button[onclick='addGold()']");
+            if (btnGold) {
+                btnGold.innerHTML = "<span class='btn-icon'><i class='fa-thin fa-sparkles'></i></span> " + t.gold;
+            }
+
+            const btnText = document.querySelector("button[onclick='addManifesto()']");
+            if (btnText) {
+                btnText.innerHTML = "<span class='btn-icon'><i class='fa-thin fa-align-left'></i></span> " + t.textblock;
+            }
+
+            const btnRitual = document.querySelector("button[onclick='toggleRitualMode()']");
+            if (btnRitual) {
+                btnRitual.innerHTML = "<span class='btn-icon'><i class='fa-thin fa-eye'></i></span> " + t.ritual;
+            }
+
+            const btnDownload = document.querySelector("button[onclick='openModal(\"download-modal\")']");
+            if (btnDownload) {
+                btnDownload.innerText = t.download;
+            }
+
+            document.querySelectorAll('.photo-zone-placeholder').forEach(e => e.innerText = t.placeholder);
+
+            const topLabel = document.querySelector('.outline-none.editable.text-[9px]');
+            if (topLabel) {
+                topLabel.innerHTML = `<div class="h-px w-6 bg-current opacity-30"></div> 2026 ${t.header} <div class="h-px w-6 bg-current opacity-30"></div>`;
+            }
+
+            const title = document.querySelector('h2.lux-serif');
+            if (title) {
+                title.innerText = t.title;
+            }
+
+            const createdBy = document.querySelector('.text-[8px].uppercase.tracking-widest.mb-2');
+            if (createdBy) {
+                createdBy.innerText = t.created;
+            }
+        }
+
+        // --- 1. INIT ---
+        window.onload = function() {
+            initInteract();
+            applyTranslations(); // default EN, sonra istersen TR'ye tıklarsın
+        };
+
+        // --- 2. THEMES & MODES ---
+        function setTheme(themeName) {
+            document.body.setAttribute('data-theme', themeName);
+        }
+
+        function setBoardMode(mode, btn) {
+            const board = document.getElementById('vision-board');
+            board.classList.remove('mode-mobile', 'mode-landscape');
+            if (mode === 'mobile') board.classList.add('mode-mobile');
+            
+            document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+        }
+
+        // --- 3. STRUCTURE & RESET LOGIC ---
+        function requestReset() {
+            openModal('reset-modal');
+        }
+
+        function executeReset() {
+            closeModal('reset-modal');
+            const grid = document.getElementById('dynamic-grid');
+            
+            // 1. Clear Everything
+            grid.innerHTML = '';
+            document.querySelectorAll('.draggable-item').forEach(e => e.remove());
+            
+            // 2. Restore Default 3 Blocks
+            createBlock(grid, '');
+            createBlock(grid, '');
+            createBlock(grid, '');
+            applyTranslations();
+        }
+
+        // --- 4. DYNAMIC PHOTOS ---
+        function createBlock(parent, sizeClass) {
+            const div = document.createElement('div');
+            div.className = `photo-zone rounded-sm ${sizeClass}`;
+            div.innerHTML = `
+                <div class="photo-zone-placeholder">ADD PHOTO</div>
+                <input type="file" hidden accept="image/*" onchange="handleImage(this)">
+                <div class="zone-controls" onclick="event.stopPropagation()">
+                    <div class="ctrl-btn" onclick="resizeBlock(this.parentElement.parentElement, 'wide')" title="Wide"><i class="fa-solid fa-arrows-left-right"></i></div>
+                    <div class="ctrl-btn" onclick="resizeBlock(this.parentElement.parentElement, 'tall')" title="Tall"><i class="fa-solid fa-arrows-up-down"></i></div>
+                    <div class="ctrl-btn text-red-400" onclick="removeBlock(this.parentElement.parentElement)" title="Remove"><i class="fa-solid fa-xmark"></i></div>
+                </div>
+            `;
+            div.onclick = function() { triggerUpload(this); };
+            parent.appendChild(div);
+            applyTranslations(); // yeni block placeholder'ı da çevir
+        }
+
+        function addPhotoBlock() {
+            createBlock(document.getElementById('dynamic-grid'), '');
+        }
+
+        function removeBlock(el) {
+            el.remove();
+        }
+
+        function resizeBlock(el, type) {
+            el.classList.remove('span-wide', 'span-tall', 'span-full');
+            if (type === 'wide') el.classList.add('span-wide');
+            if (type === 'tall') el.classList.add('span-tall');
+        }
+
+        function triggerUpload(el) {
+            const input = el.querySelector('input');
+            if (input) input.click();
+        }
+
+        function handleImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const parent = input.parentElement;
+                    parent.style.backgroundImage = `url(${e.target.result})`;
+                    parent.classList.add('filled');
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // --- 5. ASSETS (DRAG + RESIZE) ---
+        function initInteract() {
+            interact('.draggable-item')
+                .draggable({
+                    listeners: {
+                        move(event) {
+                            const target = event.target;
+                            const x = (parseFloat(target.getAttribute('data-x')) || 0) + event.dx;
+                            const y = (parseFloat(target.getAttribute('data-y')) || 0) + event.dy;
+
+                            target.style.transform = `translate(${x}px, ${y}px)`;
+                            target.setAttribute('data-x', x);
+                            target.setAttribute('data-y', y);
+                        }
+                    }
+                })
+                .resizable({
+                    edges: { left: true, right: true, bottom: true, top: true },
+                    listeners: {
+                        move(event) {
+                            const target = event.target;
+
+                            let x = (parseFloat(target.getAttribute('data-x')) || 0);
+                            let y = (parseFloat(target.getAttribute('data-y')) || 0);
+
+                            target.style.width = event.rect.width + 'px';
+                            target.style.height = event.rect.height + 'px';
+
+                            x += event.deltaRect.left;
+                            y += event.deltaRect.top;
+
+                            target.style.transform = `translate(${x}px, ${y}px)`;
+                            target.setAttribute('data-x', x);
+                            target.setAttribute('data-y', y);
+                        }
+                    },
+                    modifiers: [
+                        interact.modifiers.restrictSize({
+                            min: { width: 60, height: 30 },
+                            max: { width: 600, height: 600 }
+                        })
+                    ]
+                })
+                .styleCursor(false);
+        }
+
+        function createDraggable(html, className, x, y) {
+            const el = document.createElement('div');
+            el.className = `draggable-item ${className}`;
+            el.innerHTML = html;
+            el.style.left = (x || 50) + 'px';
+            el.style.top = (y || 200) + 'px';
+            el.ondblclick = function() { this.remove(); };
+            document.getElementById('vision-board').appendChild(el);
+            // Yeni eklenenler için interact tekrar tetiklenir
+            initInteract();
+        }
+
+        function addMotivationCard() {
+            const quotes = [
+                "Trust the Timing.",
+                "Create Your Reality.",
+                "Quiet Ambition.",
+                "Less but Better.",
+                "Focus creates Reality.",
+                "Energy flows where intention goes."
+            ];
+            const text = quotes[Math.floor(Math.random() * quotes.length)];
+            const html = `<p>"${text}"</p>`;
+            createDraggable(html, 'asset-card');
+        }
+
+        function addLabel() {
+            const text = prompt("Label Text:", "DREAM");
+            if (text) createDraggable(text, 'asset-label');
+        }
+
+        function addTape() { createDraggable('', 'asset-tape'); }
+        
+        function addGold() { createDraggable('', 'asset-gold'); }
+
+        function addManifesto() {
+            createDraggable(
+                '<div contenteditable="true" class="outline-none lux-serif text-lg italic text-left w-64" style="color: var(--text-main);">"I am designing a life I love..."</div>',
+                ''
+            );
+        }
+
+        // --- 6. RITUAL MODE ---
+        function toggleRitualMode() {
+            document.body.classList.toggle('ritual-active');
+        }
+
+        // --- 7. MODALS & EXPORT ---
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('active');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('active');
+        }
+
+        function confirmDownload(format) {
+            closeModal('download-modal');
+            const element = document.getElementById('vision-board');
+            const overlay = document.getElementById('download-overlay');
+            
+            if (!element || !overlay) return;
+
+            // Store original state
+            const originalMaxWidth = element.style.maxWidth;
+            const wasMobile = element.classList.contains('mode-mobile');
+            
+            // Force layout for capture
+            if (format === 'mobile') {
+                element.style.maxWidth = '450px';
+                element.classList.add('mode-mobile');
+            } else if (format === 'print') {
+                element.style.maxWidth = '900px';
+                element.classList.remove('mode-mobile');
+            }
+
+            overlay.classList.remove('hidden');
+            window.scrollTo(0,0);
+            
+            // Delay for reflow
+            setTimeout(() => {
+                html2canvas(element, {
+                    scale: 3, // High Res
+                    useCORS: true,
+                    backgroundColor: getComputedStyle(element).backgroundColor
+                }).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = `Kasto-Vision-${format}-${Date.now()}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    
+                    // Restore state
+                    element.style.maxWidth = originalMaxWidth;
+                    if (!wasMobile) element.classList.remove('mode-mobile');
+                    if (wasMobile) element.classList.add('mode-mobile');
+                    
+                    overlay.classList.add('hidden');
+                });
+            }, 800);
+        }
+    </script>
+</body>
+</html>
